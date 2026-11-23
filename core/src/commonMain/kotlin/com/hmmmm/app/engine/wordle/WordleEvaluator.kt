@@ -8,7 +8,7 @@ object WordleEvaluator {
     /**
      * Evaluates a [guess] against a [target] using the two-pass Wordle rule.
      */
-    fun evaluation(guess: String, target: String): List<EvaluatedTile> {
+    fun evaluate(guess: String, target: String): List<EvaluatedTile> {
         val g = guess.uppercase()
         val t = target.uppercase()
         require(g.length == t.length) {
