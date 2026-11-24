@@ -1,6 +1,7 @@
 package com.hmmmm.app.wordle
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,11 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hmmmm.app.engine.GameStatus
 import com.hmmmm.app.engine.TileState
-
-private val KeyDefaultFill = Color(0xFF818384)
-private val KeyCorrectFill = Color(0xFF538D4E)
-private val KeyPresentFill = Color(0xFFB59F3B)
-private val KeyAbsentFill = Color(0xFF3A3A3C)
+import com.hmmmm.app.theme.LocalHmmmmPalette
 
 private val KeyRow1 = listOf('Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P')
 private val KeyRow2 = listOf('A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L')
@@ -43,78 +40,83 @@ fun WordleKeyboard(
 ) {
     val keyboardStates = controller.keyboardStates
     val isGameActive = controller.gameStatus == GameStatus.IN_PROGRESS
-    val keyGap = 5.dp
+    val keyGap = 4.dp
 
-    Column(
-        modifier = modifier
-            .widthIn(max = 520.dp)
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(keyGap),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
     ) {
-        // Row 1: Q - P (10 units)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(keyGap),
+        Column(
+            modifier = Modifier
+                .widthIn(max = 430.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(keyGap),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            KeyRow1.forEach { letter ->
-                LetterKey(
-                    letter = letter,
-                    state = keyboardStates[letter],
-                    enabled = isGameActive,
-                    onClick = { controller.onLetterClick(letter) },
-                    modifier = Modifier.weight(1f),
-                )
+            // Row 1: Q - P (10 units)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(keyGap),
+            ) {
+                KeyRow1.forEach { letter ->
+                    LetterKey(
+                        letter = letter,
+                        state = keyboardStates[letter],
+                        enabled = isGameActive,
+                        onClick = { controller.onLetterClick(letter) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
-        }
 
-        // Row 2: A - L (0.5 + 9 + 0.5 = 10 units)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(keyGap),
-        ) {
-            Spacer(modifier = Modifier.weight(0.5f))
-            KeyRow2.forEach { letter ->
-                LetterKey(
-                    letter = letter,
-                    state = keyboardStates[letter],
-                    enabled = isGameActive,
-                    onClick = { controller.onLetterClick(letter) },
-                    modifier = Modifier.weight(1f),
-                )
+            // Row 2: A - L (0.5 + 9 + 0.5 = 10 units)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(keyGap),
+            ) {
+                Spacer(modifier = Modifier.weight(0.5f))
+                KeyRow2.forEach { letter ->
+                    LetterKey(
+                        letter = letter,
+                        state = keyboardStates[letter],
+                        enabled = isGameActive,
+                        onClick = { controller.onLetterClick(letter) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(modifier = Modifier.weight(0.5f))
             }
-            Spacer(modifier = Modifier.weight(0.5f))
-        }
 
-        // Row 3: ENTER + Z - M + Backspace (1.5 + 7 + 1.5 = 10 units)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(keyGap),
-        ) {
-            ActionKey(
-                label = "ENTER",
-                fontSizeSp = 12f,
-                enabled = isGameActive,
-                onClick = controller::onEnterClick,
-                modifier = Modifier.weight(1.5f),
-            )
-            KeyRow3.forEach { letter ->
-                LetterKey(
-                    letter = letter,
-                    state = keyboardStates[letter],
+            // Row 3: ENTER + Z - M + Backspace (1.5 + 7 + 1.5 = 10 units)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(keyGap),
+            ) {
+                ActionKey(
+                    label = "ENTER",
+                    fontSizeSp = 11f,
                     enabled = isGameActive,
-                    onClick = { controller.onLetterClick(letter) },
-                    modifier = Modifier.weight(1f),
+                    onClick = controller::onEnterClick,
+                    modifier = Modifier.weight(1.5f),
+                )
+                KeyRow3.forEach { letter ->
+                    LetterKey(
+                        letter = letter,
+                        state = keyboardStates[letter],
+                        enabled = isGameActive,
+                        onClick = { controller.onLetterClick(letter) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                ActionKey(
+                    label = "⌫",
+                    fontSizeSp = 16f,
+                    enabled = isGameActive,
+                    onClick = controller::onBackspaceClick,
+                    modifier = Modifier.weight(1.5f),
                 )
             }
-            ActionKey(
-                label = "⌫",
-                fontSizeSp = 18f,
-                enabled = isGameActive,
-                onClick = controller::onBackspaceClick,
-                modifier = Modifier.weight(1.5f),
-            )
         }
     }
 }
@@ -127,18 +129,27 @@ private fun LetterKey(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalHmmmmPalette.current
     val targetColor = when (state) {
-        TileState.CORRECT -> KeyCorrectFill
-        TileState.PRESENT -> KeyPresentFill
-        TileState.ABSENT -> KeyAbsentFill
-        TileState.PENDING, TileState.EMPTY, null -> KeyDefaultFill
+        TileState.CORRECT -> palette.tileCorrect
+        TileState.PRESENT -> palette.tilePresent
+        TileState.ABSENT -> palette.tileAbsent
+        TileState.PENDING, TileState.EMPTY, null -> palette.keyDefault
     }
-    val backgroundColor by animateColorAsState(targetValue = targetColor)
+    val textColor = when (state) {
+        TileState.CORRECT, TileState.PRESENT, TileState.ABSENT -> Color.White
+        TileState.PENDING, TileState.EMPTY, null -> palette.keyText
+    }
+    val backgroundColor by animateColorAsState(
+        targetValue = targetColor,
+        animationSpec = tween(durationMillis = 260),
+    )
 
     KeyboardKeyContainer(
         label = letter.toString(),
-        fontSizeSp = 15f,
+        fontSizeSp = 14f,
         backgroundColor = backgroundColor,
+        contentColor = textColor,
         enabled = enabled,
         onClick = onClick,
         modifier = modifier,
@@ -153,10 +164,12 @@ private fun ActionKey(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalHmmmmPalette.current
     KeyboardKeyContainer(
         label = label,
         fontSizeSp = fontSizeSp,
-        backgroundColor = KeyDefaultFill,
+        backgroundColor = palette.keyDefault,
+        contentColor = palette.keyText,
         enabled = enabled,
         onClick = onClick,
         modifier = modifier,
@@ -168,6 +181,7 @@ private fun KeyboardKeyContainer(
     label: String,
     fontSizeSp: Float,
     backgroundColor: Color,
+    contentColor: Color,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -176,7 +190,7 @@ private fun KeyboardKeyContainer(
 
     Box(
         modifier = modifier
-            .height(52.dp)
+            .height(46.dp)
             .clip(shape)
             .background(backgroundColor)
             .clickable(enabled = enabled, onClick = onClick),
@@ -184,7 +198,7 @@ private fun KeyboardKeyContainer(
     ) {
         Text(
             text = label,
-            color = Color.White,
+            color = contentColor,
             fontSize = fontSizeSp.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,

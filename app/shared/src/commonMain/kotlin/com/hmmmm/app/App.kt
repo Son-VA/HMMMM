@@ -1,27 +1,28 @@
 package com.hmmmm.app
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.hmmmm.app.theme.HmmmmAppTheme
+import com.hmmmm.app.theme.HmmmmThemeStyle
 import com.hmmmm.app.wordle.WordleScreen
-
-private val HmmmmDarkColorScheme = darkColorScheme(
-    primary = Color(0xFF538D4E),
-    secondary = Color(0xFFB59F3B),
-    background = Color(0xFF121213),
-    surface = Color(0xFF121213),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onBackground = Color.White,
-    onSurface = Color.White,
-)
 
 @Composable
 fun App() {
-    MaterialTheme(
-        colorScheme = HmmmmDarkColorScheme,
+    var darkMode by remember { mutableStateOf(true) }
+    var themeStyle by remember { mutableStateOf(HmmmmThemeStyle.CLASSIC) }
+
+    HmmmmAppTheme(
+        style = themeStyle,
+        darkMode = darkMode,
     ) {
-        WordleScreen()
+        WordleScreen(
+            darkMode = darkMode,
+            onDarkModeChange = { darkMode = it },
+            themeStyle = themeStyle,
+            onThemeStyleChange = { themeStyle = it },
+        )
     }
 }
