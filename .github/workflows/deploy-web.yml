@@ -24,7 +24,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build WasmJS production bundle
-        run: ./gradlew :app:webApp:wasmJsBrowserDistribution
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:webApp:wasmJsBrowserDistribution
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
