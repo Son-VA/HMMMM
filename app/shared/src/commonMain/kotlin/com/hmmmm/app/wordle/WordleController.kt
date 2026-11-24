@@ -35,6 +35,9 @@ class WordleController(
     var shareText by mutableStateOf<String?>(null)
         private set
 
+    var hardMode by mutableStateOf(engine.hardMode)
+        private set
+
     fun onLetterClick(letter: Char) {
         if (gameStatus != GameStatus.IN_PROGRESS) return
         val upper = letter.uppercaseChar()
@@ -95,10 +98,20 @@ class WordleController(
         shareText = null
     }
 
+    fun onToggleHardMode(enabled: Boolean) {
+        if (engine.setHardMode(enabled)) {
+            hardMode = engine.hardMode
+            message = if (enabled) "Hard Mode enabled" else "Hard Mode disabled"
+        } else {
+            message = "Hard Mode can only be enabled at the start of a round"
+        }
+    }
+
     private fun syncFromEngine() {
         submittedGuesses = engine.guesses
         keyboardStates = engine.getKeyboardStates()
         gameStatus = engine.status
         revealedTarget = engine.getRevealedTargetWord()
+        hardMode = engine.hardMode
     }
 }

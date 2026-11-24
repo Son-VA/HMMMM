@@ -26,6 +26,57 @@ class WordleGameEngine(
     override val guesses: List<List<EvaluatedTile>>
         get() = _guesses.toList()
 
+    var hardMode: Boolean = false
+        private set
+
+    fun setHardMode(enabled: Boolean): Boolean {
+        // Allow toggling freely before any guesses are submitted, or turning off anytime
+        if (!enabled || guesses.isEmpty()) {
+            hardMode = enabled
+            return true
+        }
+        return false
+    }
+
+    private fun validateHardMode(upperGuess: String): String? {
+        if (!hardMode || guesses.isEmpty()) return null
+
+        val lastRow = guesses.last()
+        // 1. Every CORRECT letter must stay in the exact same position
+        for (index in lastRow.indices) {
+            val evaluated = lastRow[index]
+            if (evaluated.state == TileState.CORRECT && upperGuess[index] != evaluated.letter) {
+                val position = index + 1
+                return "${position}${ordinalSuffix(position)} letter must be ${evaluated.letter}"
+            }
+        }
+
+        // 2. Every PRESENT (and CORRECT) letter count from the previous guess must be included
+        val requiredCounts = mutableMapOf<Char, Int>()
+        for (evaluated in lastRow) {
+            if (evaluated.state == TileState.CORRECT || evaluated.state == TileState.PRESENT) {
+                requiredCounts[evaluated.letter] = (requiredCounts[evaluated.letter] ?: 0) + 1
+            }
+        }
+
+        for ((letter, minCount) in requiredCounts) {
+            val actualCount = upperGuess.count { it == letter }
+            if (actualCount < minCount) {
+                return "Guess must contain $letter"
+            }
+        }
+
+        return null
+    }
+
+    private fun ordinalSuffix(n: Int): String = when {
+        n % 100 in 11..13 -> "th"
+        n % 10 == 1 -> "st"
+        n % 10 == 2 -> "nd"
+        n % 10 == 3 -> "rd"
+        else -> "th"
+    }
+
     init {
         val startingTarget = initialTargetWord ?: dictionary.getRandomTargetWord()
         startNewGame(startingTarget)
@@ -74,7 +125,7 @@ class WordleGameEngine(
         if (!normalized.all { it in 'A'..'Z' }) {
             return GuessResult(
                 isValidWord = false,
-                errorMessage = "Letters only",
+                errorMessage = "Letters only!",
                 status = _status
             )
         }
@@ -82,7 +133,16 @@ class WordleGameEngine(
         if (!dictionary.isValidWord(normalized)) {
             return GuessResult(
                 isValidWord = false,
-                errorMessage = "Not in word list",
+                errorMessage = "Not in the word list!",
+                status = _status
+            )
+        }
+
+        val hardModeError = validateHardMode(normalized)
+        if (hardModeError != null) {
+            return GuessResult(
+                isValidWord = false,
+                errorMessage = hardModeError,
                 status = _status
             )
         }
@@ -118,19 +178,20 @@ class WordleGameEngine(
 
     override fun generateShareText(puzzleNumber: Int?): String {
         val headerPrefix = if (puzzleNumber != null) "HMMMM — $displayName #$puzzleNumber" else "HMMMM — $displayName"
-        val score = when(_status) {
-            GameStatus.WON -> "${_guesses.size}/$maxAttempts"
-            GameStatus.LOST -> "X/$maxAttempts"
-            GameStatus.IN_PROGRESS -> "?/$maxAttempts"
+        val hardModeFlag = if (hardMode) "*" else ""
+        val score = when (_status) {
+            GameStatus.WON -> "${_guesses.size}/$maxAttempts$hardModeFlag"
+            GameStatus.LOST -> "X/$maxAttempts$hardModeFlag"
+            GameStatus.IN_PROGRESS -> "?/$maxAttempts$hardModeFlag"
         }
 
         val grid = _guesses.joinToString("\n") { row ->
             row.joinToString("") { tile ->
                 when (tile.state) {
-                    TileState.CORRECT -> "🟩"
-                    TileState.PRESENT -> "🟨"
-                    TileState.ABSENT -> "⬛"
-                    else -> "⬜"
+                    TileState.CORRECT -> "\uD83D\uDFE9"
+                    TileState.PRESENT -> "\uD83D\uDFE8"
+                    TileState.ABSENT -> "\u2B1B"
+                    else -> "\u2B1C"
                 }
             }
         }
