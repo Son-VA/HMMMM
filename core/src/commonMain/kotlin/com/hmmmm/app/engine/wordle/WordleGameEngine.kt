@@ -41,7 +41,7 @@ class WordleGameEngine(
         this._status = GameStatus.IN_PROGRESS
     }
 
-    fun startDailyGame() {
+    fun startRandomGame() {
         startNewGame(dictionary.getRandomTargetWord())
     }
 
