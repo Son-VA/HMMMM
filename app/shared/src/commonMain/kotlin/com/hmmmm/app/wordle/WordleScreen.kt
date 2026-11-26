@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,17 +33,23 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,17 +75,18 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hmmmm.app.engine.EvaluatedTile
 import com.hmmmm.app.engine.GameStatus
-import com.hmmmm.app.theme.HmmmmThemeStyle
+import com.hmmmm.app.engine.TileState
 import com.hmmmm.app.theme.LocalHmmmmPalette
-import com.hmmmm.app.theme.resolveHmmmmPalette
 import kotlinx.coroutines.launch
 
 private const val HMMMM_HOME_URL = "https://hmmmm-letmesee.pages.dev"
@@ -88,12 +96,11 @@ fun WordleScreen(
     controller: WordleController = remember { WordleController() },
     darkMode: Boolean = true,
     onDarkModeChange: (Boolean) -> Unit = {},
-    themeStyle: HmmmmThemeStyle = HmmmmThemeStyle.CLASSIC,
-    onThemeStyleChange: (HmmmmThemeStyle) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalHmmmmPalette.current
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val gamesDrawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val settingsDrawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     val clipboardManager = LocalClipboardManager.current
@@ -104,8 +111,10 @@ fun WordleScreen(
         focusRequester.requestFocus()
     }
 
-    LaunchedEffect(drawerState.currentValue) {
-        if (drawerState.currentValue == DrawerValue.Closed) {
+    LaunchedEffect(gamesDrawerState.currentValue, settingsDrawerState.currentValue) {
+        if (gamesDrawerState.currentValue == DrawerValue.Closed &&
+            settingsDrawerState.currentValue == DrawerValue.Closed
+        ) {
             focusRequester.requestFocus()
         }
     }
@@ -122,382 +131,545 @@ fun WordleScreen(
         else -> null
     }
 
+    // Left Drawer: GAMES OF HMMMM
     ModalNavigationDrawer(
-        drawerState = drawerState,
+        drawerState = gamesDrawerState,
+        gesturesEnabled = gamesDrawerState.isOpen,
         drawerContent = {
-            HmmmmSidebarDrawer(
-                hardMode = controller.hardMode,
-                canToggleHardMode = !controller.hardMode || controller.submittedGuesses.isEmpty(),
-                onToggleHardMode = { enabled ->
-                    controller.onToggleHardMode(enabled)
-                },
-                darkMode = darkMode,
-                onDarkModeChange = onDarkModeChange,
-                selectedTheme = themeStyle,
-                onSelectTheme = onThemeStyleChange,
+            GamesOfHmmmmDrawer(
                 onCloseDrawer = {
-                    coroutineScope.launch { drawerState.close() }
+                    coroutineScope.launch { gamesDrawerState.close() }
                 },
             )
         },
     ) {
-        Surface(
-            modifier = modifier
-                .fillMaxSize()
-                .focusRequester(focusRequester)
-                .focusable()
-                .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-
-                    // Shortcut: Alt + N starts a new game immediately
-                    if (event.isAltPressed && !event.isCtrlPressed && !event.isMetaPressed && event.key == Key.N) {
-                        controller.onNewGameClick()
-                        return@onPreviewKeyEvent true
-                    }
-
-                    if (event.isCtrlPressed || event.isMetaPressed || event.isAltPressed) {
-                        return@onPreviewKeyEvent false
-                    }
-
-                    when (event.key) {
-                        Key.Enter, Key.NumPadEnter -> {
-                            if (controller.gameStatus != GameStatus.IN_PROGRESS && controller.shareText == null) {
-                                controller.onNewGameClick()
-                            } else {
-                                controller.onEnterClick()
-                            }
-                            true
-                        }
-                        Key.Backspace, Key.Delete -> {
-                            controller.onBackspaceClick()
-                            true
-                        }
-                        else -> {
-                            val codePoint = event.utf16CodePoint
-                            if (codePoint in 65..90 || codePoint in 97..122) {
-                                controller.onLetterClick(codePoint.toChar().uppercaseChar())
-                                true
-                            } else {
-                                false
-                            }
-                        }
+        // Right Drawer: Wordle Settings (rendered via RTL layout direction flip)
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            ModalNavigationDrawer(
+                drawerState = settingsDrawerState,
+                gesturesEnabled = settingsDrawerState.isOpen,
+                drawerContent = {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        WordleSettingsDrawer(
+                            hardMode = controller.hardMode,
+                            canToggleHardMode = !controller.hardMode || controller.submittedGuesses.isEmpty(),
+                            onToggleHardMode = { enabled ->
+                                controller.onToggleHardMode(enabled)
+                            },
+                            darkMode = darkMode,
+                            onDarkModeChange = onDarkModeChange,
+                            onCloseDrawer = {
+                                coroutineScope.launch { settingsDrawerState.close() }
+                            },
+                        )
                     }
                 },
-            color = palette.background,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding()
-                    .padding(bottom = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                WordleTopBar(
-                    hardMode = controller.hardMode,
-                    isGameOver = controller.gameStatus != GameStatus.IN_PROGRESS,
-                    onMenuClick = {
-                        coroutineScope.launch { drawerState.open() }
-                    },
-                    onBrandClick = {
-                        runCatching { uriHandler.openUri(HMMMM_HOME_URL) }
-                    },
-                    onNewGameClick = {
-                        controller.onNewGameClick()
-                        focusRequester.requestFocus()
-                    },
-                    onShareClick = controller::onShareClick,
-                )
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Surface(
+                        modifier = modifier
+                            .fillMaxSize()
+                            .focusRequester(focusRequester)
+                            .focusable()
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
 
-                HorizontalDivider(color = palette.border, thickness = 1.dp)
+                                val isNewGameShortcut = event.key == Key.N &&
+                                        event.isCtrlPressed &&
+                                        event.isAltPressed &&
+                                        !event.isMetaPressed
+                                if (isNewGameShortcut) {
+                                    controller.onNewGameClick()
+                                    return@onPreviewKeyEvent true
+                                }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = bannerText != null,
-                        enter = fadeIn() + slideInVertically { -it / 2 },
-                        exit = fadeOut() + slideOutVertically { -it / 2 },
+                                if (event.isCtrlPressed || event.isMetaPressed || event.isAltPressed) {
+                                    return@onPreviewKeyEvent false
+                                }
+
+                                when (event.key) {
+                                    Key.Enter, Key.NumPadEnter -> {
+                                        controller.onEnterClick()
+                                        true
+                                    }
+                                    Key.Backspace, Key.Delete -> {
+                                        controller.onBackspaceClick()
+                                        true
+                                    }
+                                    else -> {
+                                        val codePoint = event.utf16CodePoint
+                                        if (codePoint in 65..90 || codePoint in 97..122) {
+                                            controller.onLetterClick(codePoint.toChar().uppercaseChar())
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+                                }
+                            },
+                        color = palette.background,
                     ) {
-                        Box(
+                        Column(
                             modifier = Modifier
-                                .background(
-                                    color = palette.textPrimary,
-                                    shape = RoundedCornerShape(6.dp),
-                                )
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                                .fillMaxSize()
+                                .safeDrawingPadding()
+                                .padding(bottom = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(
-                                text = bannerText.orEmpty(),
-                                color = palette.background,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
+                            WordleTopBar(
+                                hardMode = controller.hardMode,
+                                isGameOver = controller.gameStatus != GameStatus.IN_PROGRESS,
+                                onGamesMenuClick = {
+                                    coroutineScope.launch { gamesDrawerState.open() }
+                                },
+                                onSettingsMenuClick = {
+                                    coroutineScope.launch { settingsDrawerState.open() }
+                                },
+                                onBrandClick = {
+                                    runCatching { uriHandler.openUri(HMMMM_HOME_URL) }
+                                },
+                                onNewGameClick = {
+                                    controller.onNewGameClick()
+                                    focusRequester.requestFocus()
+                                },
+                                onShareClick = controller::onShareClick,
+                            )
+
+                            HorizontalDivider(color = palette.border, thickness = 1.dp)
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = bannerText != null,
+                                    enter = fadeIn() + slideInVertically { -it / 2 },
+                                    exit = fadeOut() + slideOutVertically { -it / 2 },
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .background(
+                                                color = palette.textPrimary,
+                                                shape = RoundedCornerShape(6.dp),
+                                            )
+                                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = bannerText.orEmpty(),
+                                            color = palette.background,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                }
+                            }
+
+                            BoxWithConstraints(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val showSideDecor = maxWidth >= 820.dp
+
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    if (showSideDecor) {
+                                        SideThemeDecoration(
+                                            isLeft = true,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .padding(horizontal = 24.dp, vertical = 16.dp),
+                                        )
+                                    }
+
+                                    WordleBoard(
+                                        controller = controller,
+                                        modifier = Modifier
+                                            .then(if (showSideDecor) Modifier.widthIn(max = 420.dp) else Modifier.weight(1f))
+                                            .fillMaxHeight()
+                                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                                    )
+
+                                    if (showSideDecor) {
+                                        SideThemeDecoration(
+                                            isLeft = false,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .padding(horizontal = 24.dp, vertical = 16.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            WordleKeyboard(
+                                controller = controller,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
                 }
-
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val showSideDecor = maxWidth >= 820.dp
-
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        if (showSideDecor) {
-                            SideThemeDecoration(
-                                isLeft = true,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                            )
-                        }
-
-                        WordleBoard(
-                            controller = controller,
-                            modifier = Modifier
-                                .then(if (showSideDecor) Modifier.widthIn(max = 420.dp) else Modifier.weight(1f))
-                                .fillMaxHeight()
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
-                        )
-
-                        if (showSideDecor) {
-                            SideThemeDecoration(
-                                isLeft = false,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                WordleKeyboard(
-                    controller = controller,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
     }
 
     val activeShareText = controller.shareText
     if (activeShareText != null) {
-        AlertDialog(
-            onDismissRequest = {
+        WordleShareDialog(
+            guesses = controller.submittedGuesses,
+            maxAttempts = controller.maxAttempts,
+            gameStatus = controller.gameStatus,
+            hardMode = controller.hardMode,
+            revealedTarget = controller.revealedTarget,
+            copiedFeedback = copiedFeedback,
+            onCopy = {
+                clipboardManager.setText(AnnotatedString(activeShareText))
+                copiedFeedback = true
+            },
+            onDismiss = {
                 controller.dismissShareText()
                 focusRequester.requestFocus()
-            },
-            containerColor = palette.surface,
-            titleContentColor = palette.textPrimary,
-            textContentColor = palette.textPrimary,
-            title = {
-                Text(
-                    text = "Share Result",
-                    fontWeight = FontWeight.Bold,
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                color = palette.background,
-                                shape = RoundedCornerShape(8.dp),
-                            )
-                            .border(1.dp, palette.border, RoundedCornerShape(8.dp))
-                            .padding(12.dp),
-                    ) {
-                        Text(
-                            text = activeShareText,
-                            color = palette.textPrimary,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 15.sp,
-                            lineHeight = 20.sp,
-                        )
-                    }
-                    if (copiedFeedback) {
-                        Text(
-                            text = "Copied to clipboard!",
-                            color = palette.accent,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        clipboardManager.setText(AnnotatedString(activeShareText))
-                        copiedFeedback = true
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
-                ) {
-                    Text("Copy", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        controller.dismissShareText()
-                        focusRequester.requestFocus()
-                    },
-                ) {
-                    Text("Close", color = palette.textSecondary)
-                }
             },
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WordleTopBar(
     hardMode: Boolean,
     isGameOver: Boolean,
-    onMenuClick: () -> Unit,
+    onGamesMenuClick: () -> Unit,
+    onSettingsMenuClick: () -> Unit,
     onBrandClick: () -> Unit,
     onNewGameClick: () -> Unit,
     onShareClick: () -> Unit,
 ) {
     val palette = LocalHmmmmPalette.current
 
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
             .widthIn(max = 920.dp)
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
+        val isCompact = maxWidth < 460.dp
+        val logoTileSize = if (isCompact) 22.dp else 27.dp
+        val logoFontSize = if (isCompact) 12.sp else 14.sp
+
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Sidebar trigger button
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.border, RoundedCornerShape(8.dp))
-                    .clickable(onClick = onMenuClick),
-                contentAlignment = Alignment.Center,
+            // Left controls: Games drawer + New button
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(
-                    text = "☰",
-                    color = palette.textPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
+                TopBarIconButton(
+                    symbol = "☰",
+                    onClick = onGamesMenuClick,
                 )
+
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    tooltip = {
+                        PlainTooltip {
+                            Text("New Game (Ctrl+Alt+N)")
+                        }
+                    },
+                    state = rememberTooltipState(),
+                ) {
+                    OutlinedButton(
+                        onClick = onNewGameClick,
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = if (isCompact) 10.dp else 14.dp, vertical = 0.dp),
+                        modifier = Modifier.height(36.dp),
+                    ) {
+                        Text(
+                            text = "New",
+                            color = palette.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
             }
 
-            OutlinedButton(
-                onClick = onNewGameClick,
-                shape = RoundedCornerShape(8.dp),
+            // Center: HMMMM Brand Logo (+ subtle Hard Mode dot so center width stays compact on mobile)
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onBrandClick)
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 2.dp else 3.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                val letters = listOf('H', 'M', 'M', 'M', 'M')
+                letters.forEachIndexed { idx, ch ->
+                    val badgeColor = when (idx) {
+                        0 -> palette.tileCorrect
+                        2 -> palette.tilePresent
+                        else -> palette.surfaceVariant
+                    }
+                    val textColor = if (idx == 0 || idx == 2) Color.White else palette.textPrimary
+                    Box(
+                        modifier = Modifier
+                            .size(logoTileSize)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(badgeColor)
+                            .border(1.dp, palette.border, RoundedCornerShape(4.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = ch.toString(),
+                            color = textColor,
+                            fontSize = logoFontSize,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+
+                if (hardMode) {
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(palette.tilePresent),
+                    )
+                }
+            }
+
+            // Right controls: Share button + Wordle Settings drawer
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Button(
+                    onClick = onShareClick,
+                    enabled = isGameOver,
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = if (isCompact) 10.dp else 14.dp, vertical = 0.dp),
+                    modifier = Modifier.height(36.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.accent,
+                        disabledContainerColor = palette.surfaceVariant,
+                    ),
                 ) {
                     Text(
-                        text = "New",
-                        color = palette.textPrimary,
+                        text = "Share",
+                        color = if (isGameOver) Color.White else palette.textSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+
+                TopBarIconButton(
+                    symbol = "⚙",
+                    onClick = onSettingsMenuClick,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopBarIconButton(
+    symbol: String,
+    onClick: () -> Unit,
+) {
+    val palette = LocalHmmmmPalette.current
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(palette.surfaceVariant)
+            .border(1.dp, palette.border, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = symbol,
+            color = palette.textPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+private fun WordleShareDialog(
+    guesses: List<List<EvaluatedTile>>,
+    maxAttempts: Int,
+    gameStatus: GameStatus,
+    hardMode: Boolean,
+    revealedTarget: String?,
+    copiedFeedback: Boolean,
+    onCopy: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalHmmmmPalette.current
+    val hardFlag = if (hardMode) "*" else ""
+    val scoreText = when (gameStatus) {
+        GameStatus.WON -> "${guesses.size}/$maxAttempts$hardFlag"
+        GameStatus.LOST -> "X/$maxAttempts$hardFlag"
+        GameStatus.IN_PROGRESS -> "?/$maxAttempts$hardFlag"
+    }
+    val statusHeadline = when (gameStatus) {
+        GameStatus.WON -> "SOLVED IN ${guesses.size}"
+        GameStatus.LOST -> "BETTER LUCK NEXT TIME"
+        GameStatus.IN_PROGRESS -> "IN PROGRESS"
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = palette.surface,
+        titleContentColor = palette.textPrimary,
+        textContentColor = palette.textPrimary,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Share Result",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp,
+                )
+                Box(
+                    modifier = Modifier
+                        .background(palette.accent, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = scoreText,
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Styled Result Card with rendered Compose tiles (fixes broken Wasm emoji font rendering)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.background, RoundedCornerShape(12.dp))
+                        .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "HMMMM — WORDLE",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.5.sp,
+                            color = palette.textSecondary,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = statusHeadline,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary,
+                        )
+                        if (gameStatus == GameStatus.LOST && revealedTarget != null) {
+                            Text(
+                                text = "Word: ${revealedTarget.uppercase()}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.tilePresent,
+                            )
+                        }
+                    }
+
+                    // Rendered mini-tile grid matching the actual board evaluation
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        guesses.forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                row.forEach { tile ->
+                                    val tileColor = when (tile.state) {
+                                        TileState.CORRECT -> palette.tileCorrect
+                                        TileState.PRESENT -> palette.tilePresent
+                                        TileState.ABSENT -> palette.tileAbsent
+                                        TileState.PENDING, TileState.EMPTY -> palette.surfaceVariant
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(tileColor),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "hmmmm-letmesee.pages.dev",
+                        fontSize = 11.sp,
+                        color = palette.textSecondary,
+                    )
+                }
+
+                if (copiedFeedback) {
+                    Text(
+                        text = "Copied emoji grid to clipboard!",
+                        color = palette.accent,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Text(
-                        text = "Alt+N",
-                        color = palette.textSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
                 }
             }
-        }
-
-        // Decorated HMMMM Brand Logo linking to the main site
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onBrandClick)
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            val letters = listOf('H', 'M', 'M', 'M', 'M')
-            letters.forEachIndexed { idx, ch ->
-                val badgeColor = when (idx) {
-                    0 -> palette.tileCorrect
-                    2 -> palette.tilePresent
-                    else -> palette.surfaceVariant
-                }
-                val textColor = if (idx == 0 || idx == 2) Color.White else palette.textPrimary
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(badgeColor)
-                        .border(1.dp, palette.border, RoundedCornerShape(5.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = ch.toString(),
-                        color = textColor,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                }
+        },
+        confirmButton = {
+            Button(
+                onClick = onCopy,
+                colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+                shape = RoundedCornerShape(8.dp),
+            ) {
+                Text(
+                    text = if (copiedFeedback) "Copied" else "Copy Result",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                )
             }
-
-            if (hardMode) {
-                Spacer(modifier = Modifier.width(4.dp))
-                Box(
-                    modifier = Modifier
-                        .background(palette.tilePresent, RoundedCornerShape(4.dp))
-                        .padding(horizontal = 5.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = "HARD",
-                        color = Color.White,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = palette.textSecondary)
             }
-        }
-
-        Button(
-            onClick = onShareClick,
-            enabled = isGameOver,
-            shape = RoundedCornerShape(8.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = palette.accent,
-                disabledContainerColor = palette.surfaceVariant,
-            ),
-        ) {
-            Text(
-                text = "Share",
-                color = if (isGameOver) Color.White else palette.textSecondary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -550,14 +722,7 @@ private fun SideThemeDecoration(
 }
 
 @Composable
-private fun HmmmmSidebarDrawer(
-    hardMode: Boolean,
-    canToggleHardMode: Boolean,
-    onToggleHardMode: (Boolean) -> Unit,
-    darkMode: Boolean,
-    onDarkModeChange: (Boolean) -> Unit,
-    selectedTheme: HmmmmThemeStyle,
-    onSelectTheme: (HmmmmThemeStyle) -> Unit,
+private fun GamesOfHmmmmDrawer(
     onCloseDrawer: () -> Unit,
 ) {
     val palette = LocalHmmmmPalette.current
@@ -565,34 +730,27 @@ private fun HmmmmSidebarDrawer(
     ModalDrawerSheet(
         drawerContainerColor = palette.surface,
         drawerContentColor = palette.textPrimary,
-        modifier = Modifier.width(310.dp),
+        modifier = Modifier.width(290.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
-                    Text(
-                        text = "HMMMM",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 2.sp,
-                        color = palette.textPrimary,
-                    )
-                    Text(
-                        text = "Puzzle Suite & Settings",
-                        fontSize = 12.sp,
-                        color = palette.textSecondary,
-                    )
-                }
+                Text(
+                    text = "GAMES OF HMMMM",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.5.sp,
+                    color = palette.textPrimary,
+                )
                 TextButton(onClick = onCloseDrawer) {
                     Text("✕", fontSize = 16.sp, color = palette.textSecondary)
                 }
@@ -600,16 +758,7 @@ private fun HmmmmSidebarDrawer(
 
             HorizontalDivider(color = palette.border)
 
-            // Section 1: Games by HMMMM
-            Text(
-                text = "GAMES BY HMMMM",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                color = palette.textSecondary,
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 GameModeItem(
                     title = "Wordle",
                     subtitle = "Classic 5-letter word puzzle",
@@ -632,24 +781,58 @@ private fun HmmmmSidebarDrawer(
                     onClick = {},
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun WordleSettingsDrawer(
+    hardMode: Boolean,
+    canToggleHardMode: Boolean,
+    onToggleHardMode: (Boolean) -> Unit,
+    darkMode: Boolean,
+    onDarkModeChange: (Boolean) -> Unit,
+    onCloseDrawer: () -> Unit,
+) {
+    val palette = LocalHmmmmPalette.current
+
+    ModalDrawerSheet(
+        drawerContainerColor = palette.surface,
+        drawerContentColor = palette.textPrimary,
+        modifier = Modifier.width(300.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "WORDLE SETTINGS",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.5.sp,
+                    color = palette.textPrimary,
+                )
+                TextButton(onClick = onCloseDrawer) {
+                    Text("✕", fontSize = 16.sp, color = palette.textSecondary)
+                }
+            }
 
             HorizontalDivider(color = palette.border)
-
-            // Section 2: Gameplay & Appearance
-            Text(
-                text = "GAMEPLAY & DISPLAY",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                color = palette.textSecondary,
-            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                     Text(
                         text = "Hard Mode",
                         fontSize = 14.sp,
@@ -678,15 +861,15 @@ private fun HmmmmSidebarDrawer(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                     Text(
-                        text = "Dark Mode",
+                        text = "Dark Theme",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.textPrimary,
                     )
                     Text(
-                        text = if (darkMode) "Dark canvas active" else "Light canvas active",
+                        text = if (darkMode) "Dark mode enabled" else "Light mode enabled",
                         fontSize = 11.sp,
                         color = palette.textSecondary,
                     )
@@ -700,66 +883,51 @@ private fun HmmmmSidebarDrawer(
 
             HorizontalDivider(color = palette.border)
 
-            // Section 3: Themes
-            Text(
-                text = "BOARD & SIDE THEME",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                color = palette.textSecondary,
-            )
-
+            // Keyboard Shortcuts reference for desktop/keyboard players
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                HmmmmThemeStyle.entries.forEach { style ->
-                    val previewPalette = resolveHmmmmPalette(style, darkMode)
-                    val isSelected = style == selectedTheme
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) palette.surfaceVariant else Color.Transparent)
-                            .border(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) palette.accent else palette.border,
-                                shape = RoundedCornerShape(8.dp),
-                            )
-                            .clickable { onSelectTheme(style) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = style.displayName,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.textPrimary,
-                            )
-                            Text(
-                                text = style.subtitle,
-                                fontSize = 11.sp,
-                                color = palette.textSecondary,
-                            )
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clip(CircleShape)
-                                    .background(previewPalette.tileCorrect),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clip(CircleShape)
-                                    .background(previewPalette.tilePresent),
-                            )
-                        }
-                    }
-                }
+                Text(
+                    text = "KEYBOARD SHORTCUTS",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = palette.textSecondary,
+                )
+                ShortcutRow(action = "New Game", keys = "Ctrl+Alt+N")
+                ShortcutRow(action = "Submit / Next Round", keys = "Enter")
+                ShortcutRow(action = "Delete Letter", keys = "Backspace")
             }
+        }
+    }
+}
+
+@Composable
+private fun ShortcutRow(
+    action: String,
+    keys: String,
+) {
+    val palette = LocalHmmmmPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = action,
+            fontSize = 12.sp,
+            color = palette.textSecondary,
+        )
+        Box(
+            modifier = Modifier
+                .background(palette.surfaceVariant, RoundedCornerShape(4.dp))
+                .border(1.dp, palette.border, RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+            Text(
+                text = keys,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.textPrimary,
+            )
         }
     }
 }

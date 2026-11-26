@@ -6,23 +6,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.hmmmm.app.theme.HmmmmAppTheme
-import com.hmmmm.app.theme.HmmmmThemeStyle
 import com.hmmmm.app.wordle.WordleScreen
+import androidx.compose.ui.tooling.preview.Preview
 
 @Composable
 fun App() {
     var darkMode by remember { mutableStateOf(true) }
-    var themeStyle by remember { mutableStateOf(HmmmmThemeStyle.CLASSIC) }
 
-    HmmmmAppTheme(
-        style = themeStyle,
-        darkMode = darkMode,
-    ) {
+    HmmmmAppTheme(darkMode = darkMode) {
         WordleScreen(
             darkMode = darkMode,
             onDarkModeChange = { darkMode = it },
-            themeStyle = themeStyle,
-            onThemeStyleChange = { themeStyle = it },
         )
     }
+}
+
+@Preview(name = "Mobile (360x800)", widthDp = 360, heightDp = 800)
+@Composable
+private fun AppMobilePreview() {
+    App()
+}
+
+@Preview(name = "Desktop (1280x800)", widthDp = 1280, heightDp = 800)
+@Composable
+private fun AppDesktopPreview() {
+    App()
 }

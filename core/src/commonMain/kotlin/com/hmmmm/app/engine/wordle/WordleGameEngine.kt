@@ -59,11 +59,15 @@ class WordleGameEngine(
             }
         }
 
+        val missing = mutableListOf<String>()
         for ((letter, minCount) in requiredCounts) {
             val actualCount = upperGuess.count { it == letter }
             if (actualCount < minCount) {
-                return "Guess must contain $letter"
+                missing += if (minCount > 1) "$minCount ${letter}s" else "$letter"
             }
+        }
+        if (missing.isNotEmpty()) {
+            return "Guess must contain ${missing.joinToString(", ")}"
         }
 
         return null
