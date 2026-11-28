@@ -1,0 +1,16 @@
+package com.hmmmm.app
+
+import platform.Foundation.NSUserDefaults
+
+actual object HmmmmStorage {
+    actual fun getString(key: String): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(key)
+
+    actual fun putString(key: String, value: String) {
+        NSUserDefaults.standardUserDefaults.setObject(value, forKey = key)
+    }
+}
+
+actual fun reloadAppSession(onFallbackReload: () -> Unit) {
+    onFallbackReload()
+}

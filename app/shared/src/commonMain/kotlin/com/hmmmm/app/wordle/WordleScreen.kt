@@ -76,7 +76,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,17 +85,16 @@ import androidx.compose.ui.unit.sp
 import com.hmmmm.app.engine.EvaluatedTile
 import com.hmmmm.app.engine.GameStatus
 import com.hmmmm.app.engine.TileState
+import com.hmmmm.app.reloadAppSession
 import com.hmmmm.app.theme.LocalHmmmmPalette
 import kotlinx.coroutines.launch
 
-private const val HMMMM_HOME_URL = "https://hmmmm-letmesee.pages.dev"
-
 @Composable
 fun WordleScreen(
+    modifier: Modifier = Modifier,
     controller: WordleController = remember { WordleController() },
     darkMode: Boolean = true,
     onDarkModeChange: (Boolean) -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     val palette = LocalHmmmmPalette.current
     val gamesDrawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -104,7 +102,6 @@ fun WordleScreen(
     val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     val clipboardManager = LocalClipboardManager.current
-    val uriHandler = LocalUriHandler.current
     var copiedFeedback by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -226,7 +223,10 @@ fun WordleScreen(
                                     coroutineScope.launch { settingsDrawerState.open() }
                                 },
                                 onBrandClick = {
-                                    runCatching { uriHandler.openUri(HMMMM_HOME_URL) }
+                                    reloadAppSession {
+                                        controller.reloadPersistedSession()
+                                        focusRequester.requestFocus()
+                                    }
                                 },
                                 onNewGameClick = {
                                     controller.onNewGameClick()
@@ -761,21 +761,28 @@ private fun GamesOfHmmmmDrawer(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 GameModeItem(
                     title = "Wordle",
-                    subtitle = "Classic 5-letter word puzzle",
+                    subtitle = "The classic game. Speaks for itself.",
                     isActive = true,
                     isAvailable = true,
                     onClick = onCloseDrawer,
                 )
                 GameModeItem(
+                    title = "Poople",
+                    subtitle = "Get to POOP",
+                    isActive = false,
+                    isAvailable = false,
+                    onClick = {},
+                )
+                GameModeItem(
                     title = "Dordle",
-                    subtitle = "Solve two boards at once",
+                    subtitle = "Solve two Wordle boards at once",
                     isActive = false,
                     isAvailable = false,
                     onClick = {},
                 )
                 GameModeItem(
                     title = "Quordle",
-                    subtitle = "Four simultaneous grids",
+                    subtitle = "Four simultaneous Wordle grids",
                     isActive = false,
                     isAvailable = false,
                     onClick = {},

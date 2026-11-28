@@ -100,6 +100,36 @@ class WordleGameEngine(
         startNewGame(dictionary.getRandomTargetWord())
     }
 
+    fun exportTargetWord(): String = targetWord
+
+    fun restoreSession(
+        savedTargetWord: String,
+        savedGuesses: List<String>,
+        savedHardMode: Boolean,
+    ) {
+        val normalizedTarget = savedTargetWord.trim().uppercase()
+        if (normalizedTarget.length != wordLength || !normalizedTarget.all { it in 'A'..'Z' }) return
+
+        this.targetWord = normalizedTarget
+        this._guesses.clear()
+        this._status = GameStatus.IN_PROGRESS
+        this.hardMode = false
+
+        for (rawGuess in savedGuesses) {
+            val g = rawGuess.trim().uppercase()
+            if (g.length == wordLength && g.all { it in 'A'..'Z' } && _status == GameStatus.IN_PROGRESS) {
+                val evaluatedRow = WordleEvaluator.evaluate(g, targetWord)
+                _guesses.add(evaluatedRow)
+                _status = when {
+                    g == targetWord -> GameStatus.WON
+                    _guesses.size >= maxAttempts -> GameStatus.LOST
+                    else -> GameStatus.IN_PROGRESS
+                }
+            }
+        }
+        this.hardMode = savedHardMode
+    }
+
     /**
      * Reveals target word after the game finishes.
      */

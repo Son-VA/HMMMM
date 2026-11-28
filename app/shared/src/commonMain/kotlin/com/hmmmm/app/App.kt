@@ -11,12 +11,17 @@ import androidx.compose.ui.tooling.preview.Preview
 
 @Composable
 fun App() {
-    var darkMode by remember { mutableStateOf(true) }
+    var darkMode by remember {
+        mutableStateOf(HmmmmStorage.getString("app.darkMode")?.toBooleanStrictOrNull() ?: true)
+    }
 
     HmmmmAppTheme(darkMode = darkMode) {
         WordleScreen(
             darkMode = darkMode,
-            onDarkModeChange = { darkMode = it },
+            onDarkModeChange = { enabled ->
+                darkMode = enabled
+                HmmmmStorage.putString("app.darkMode", enabled.toString())
+            },
         )
     }
 }
