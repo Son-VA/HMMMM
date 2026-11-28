@@ -21,8 +21,10 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "com.hmmmm.app"
+            packageName = "HMMMM"
             packageVersion = "1.0.0"
+            description = "HMMMM Word Puzzle Suite"
+            vendor = "HMMMM"
         }
     }
 }

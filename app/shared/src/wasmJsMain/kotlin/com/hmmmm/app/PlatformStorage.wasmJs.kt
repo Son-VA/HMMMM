@@ -1,6 +1,7 @@
 package com.hmmmm.app
 
 import kotlinx.browser.window
+import kotlinx.coroutines.await
 
 actual object HmmmmStorage {
     actual fun getString(key: String): String? =
@@ -14,4 +15,10 @@ actual object HmmmmStorage {
 actual fun reloadAppSession(onFallbackReload: () -> Unit) {
     val result = runCatching { window.location.reload() }
     if (result.isFailure) onFallbackReload()
+}
+
+actual suspend fun copyTextToClipboard(text: String) {
+    runCatching {
+        window.navigator.clipboard.writeText(text).await<JsAny?>()
+    }
 }

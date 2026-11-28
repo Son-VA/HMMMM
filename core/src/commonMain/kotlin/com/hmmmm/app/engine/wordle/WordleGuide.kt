@@ -27,7 +27,7 @@ val WordleGameGuide: GameGuide = buildGameGuide(
         ),
         guideRow(
             word = "HMMMM",
-            TileState.ABSENT, TileState.PENDING, TileState.PENDING, TileState.ABSENT, TileState.PENDING,
+            TileState.ABSENT, TileState.PENDING, TileState.PENDING, TileState.PENDING, TileState.PENDING,
             caption = "H is not in the word in any spot.",
         ),
     ),

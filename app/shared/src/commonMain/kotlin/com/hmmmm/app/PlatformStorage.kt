@@ -6,3 +6,5 @@ expect object HmmmmStorage {
 }
 
 expect fun reloadAppSession(onFallbackReload: () -> Unit)
+
+expect suspend fun copyTextToClipboard(text: String)

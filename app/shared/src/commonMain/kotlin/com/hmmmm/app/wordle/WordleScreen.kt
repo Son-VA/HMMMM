@@ -74,15 +74,14 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hmmmm.app.copyTextToClipboard
 import com.hmmmm.app.engine.EvaluatedTile
 import com.hmmmm.app.engine.GameStatus
 import com.hmmmm.app.engine.TileState
@@ -104,7 +103,6 @@ fun WordleScreen(
     val settingsDrawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
-    val clipboardManager = LocalClipboardManager.current
     var copiedFeedback by remember { mutableStateOf(false) }
     var showGuideDialog by remember { mutableStateOf(false) }
 
@@ -339,8 +337,10 @@ fun WordleScreen(
             revealedTarget = controller.revealedTarget,
             copiedFeedback = copiedFeedback,
             onCopy = {
-                clipboardManager.setText(AnnotatedString(activeShareText))
-                copiedFeedback = true
+                coroutineScope.launch {
+                    copyTextToClipboard(activeShareText)
+                    copiedFeedback = true
+                }
             },
             onDismiss = {
                 controller.dismissShareText()

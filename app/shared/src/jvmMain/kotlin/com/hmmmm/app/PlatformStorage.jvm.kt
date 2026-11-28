@@ -1,5 +1,7 @@
 package com.hmmmm.app
 
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
 import java.util.prefs.Preferences
 
 actual object HmmmmStorage {
@@ -18,4 +20,10 @@ actual object HmmmmStorage {
 
 actual fun reloadAppSession(onFallbackReload: () -> Unit) {
     onFallbackReload()
+}
+
+actual suspend fun copyTextToClipboard(text: String) {
+    runCatching {
+        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+    }
 }
