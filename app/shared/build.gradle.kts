@@ -47,6 +47,9 @@ kotlin {
            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
        }
     }
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
     sourceSets {
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)

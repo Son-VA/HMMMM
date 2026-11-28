@@ -36,6 +36,7 @@ import com.hmmmm.app.engine.EvaluatedTile
 import com.hmmmm.app.engine.TileState
 import com.hmmmm.app.theme.LocalHmmmmPalette
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun WordleBoard(
@@ -144,7 +145,7 @@ private fun WordleTileCell(
     LaunchedEffect(tile.state, animateFlip) {
         if (animateFlip && (tile.state == TileState.CORRECT || tile.state == TileState.PRESENT || tile.state == TileState.ABSENT)) {
             colorRevealed = false
-            delay(colIndex * 140L)
+            delay((colIndex * 140L).milliseconds)
             flipAngle.animateTo(
                 targetValue = 90f,
                 animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),

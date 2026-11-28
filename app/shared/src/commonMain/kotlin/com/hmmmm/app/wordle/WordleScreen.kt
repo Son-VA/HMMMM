@@ -33,7 +33,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -45,6 +44,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberTooltipState
@@ -79,14 +79,17 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hmmmm.app.engine.EvaluatedTile
 import com.hmmmm.app.engine.GameStatus
 import com.hmmmm.app.engine.TileState
+import com.hmmmm.app.engine.wordle.WordleGameGuide
 import com.hmmmm.app.reloadAppSession
 import com.hmmmm.app.theme.LocalHmmmmPalette
+import com.hmmmm.app.ui.GameGuideDialog
 import kotlinx.coroutines.launch
 
 @Composable
@@ -103,6 +106,7 @@ fun WordleScreen(
     val focusRequester = remember { FocusRequester() }
     val clipboardManager = LocalClipboardManager.current
     var copiedFeedback by remember { mutableStateOf(false) }
+    var showGuideDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -219,6 +223,7 @@ fun WordleScreen(
                                 onGamesMenuClick = {
                                     coroutineScope.launch { gamesDrawerState.open() }
                                 },
+                                onGuideClick = { showGuideDialog = true },
                                 onSettingsMenuClick = {
                                     coroutineScope.launch { settingsDrawerState.open() }
                                 },
@@ -343,9 +348,18 @@ fun WordleScreen(
             },
         )
     }
+
+    if (showGuideDialog) {
+        GameGuideDialog(
+            guide = WordleGameGuide,
+            onDismiss = {
+                showGuideDialog = false
+                focusRequester.requestFocus()
+            },
+        )
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WordleTopBar(
     hardMode: Boolean,
@@ -355,18 +369,19 @@ private fun WordleTopBar(
     onBrandClick: () -> Unit,
     onNewGameClick: () -> Unit,
     onShareClick: () -> Unit,
+    onGuideClick: () -> Unit,
 ) {
-    val palette = LocalHmmmmPalette.current
-
     BoxWithConstraints(
         modifier = Modifier
             .widthIn(max = 920.dp)
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
+        val palette = LocalHmmmmPalette.current
         val isCompact = maxWidth < 460.dp
         val logoTileSize = if (isCompact) 22.dp else 27.dp
         val logoFontSize = if (isCompact) 12.sp else 14.sp
+        val iconBtnSize = if (isCompact) 32.dp else 36.dp
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -380,14 +395,17 @@ private fun WordleTopBar(
             ) {
                 TopBarIconButton(
                     symbol = "☰",
+                    size = iconBtnSize,
                     onClick = onGamesMenuClick,
                 )
 
                 TooltipBox(
-                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = TooltipAnchorPosition.Above,
+                    ),
                     tooltip = {
                         PlainTooltip {
-                            Text("New Game (Ctrl+Alt+N)")
+                            Text("New Game (Ctrl + Alt + N)")
                         }
                     },
                     state = rememberTooltipState(),
@@ -455,7 +473,7 @@ private fun WordleTopBar(
                 }
             }
 
-            // Right controls: Share button + Wordle Settings drawer
+            // Right controls: Guide + Share + Settings
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -482,7 +500,14 @@ private fun WordleTopBar(
                 }
 
                 TopBarIconButton(
+                    symbol = "?",
+                    size = iconBtnSize,
+                    onClick = onGuideClick,
+                )
+
+                TopBarIconButton(
                     symbol = "⚙",
+                    size = iconBtnSize,
                     onClick = onSettingsMenuClick,
                 )
             }
@@ -493,12 +518,13 @@ private fun WordleTopBar(
 @Composable
 private fun TopBarIconButton(
     symbol: String,
+    size: Dp,
     onClick: () -> Unit,
 ) {
     val palette = LocalHmmmmPalette.current
     Box(
         modifier = Modifier
-            .size(36.dp)
+            .size(size)
             .clip(RoundedCornerShape(8.dp))
             .background(palette.surfaceVariant)
             .border(1.dp, palette.border, RoundedCornerShape(8.dp))
