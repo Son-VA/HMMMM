@@ -1,54 +1,50 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Web, Desktop (JVM), Server.
+# HMMMM (`hmmmm-letmesee`)
 
-* [/app/iosApp](./app/iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+A multiplatform word puzzle suite built with **Kotlin Multiplatform** and **Compose Multiplatform**, targeting Web (`wasmJs`), Desktop (Windows, macOS, Linux), Android, and iOS.
 
-* [/app/shared](./app/shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./app/shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./app/shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./app/shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+**Live Web App:** https://hmmmm-letmesee.pages.dev
 
-* [/core](./core/src) is for the code that will be shared between all targets in the project.
-  The most important subfolder is [commonMain](./core/src/commonMain/kotlin). If preferred, you
-  can add code to the platform-specific folders here too.
+## Features (`v1.1.0`)
 
-* [/server](./server/src/main/kotlin) is for the Ktor server application.
+- **Wordle Engine (`:core`):** Full official dictionary (`answers.txt` & `allowed_guesses.txt` compiled at build time), duplicate-letter accurate evaluation, Hard Mode constraint validation, and emoji share grid generator.
+- **Cross-Platform UI (`:app:shared`):** Responsive layout for mobile and desktop viewports, sequential 3D tile-flip animations, Light/Dark mode, split **Games of HMMMM** and **Settings** drawers, visual **Share Result** card, and reusable **How to Play** guide modal (`?`).
+- **Session & Settings Persistence:** Automatically saves active board progress, Hard Mode, and Light/Dark theme across reloads and restarts (`localStorage` on Web, `Preferences` on Desktop, `SharedPreferences` on Android, `NSUserDefaults` on iOS).
+- **Keyboard Shortcuts:** Type directly on physical keyboards, press `Enter` to submit, `Backspace` to delete, and `Ctrl+Alt+N` to start a new game.
 
-### Running the apps
+## Project Structure
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+- [`/core`](./core/src) — Platform-agnostic game engines, dictionary generator, evaluators, and reusable game guides (`commonMain`).
+- [`/app/shared`](./app/shared/src) — Shared Compose Multiplatform UI, state controllers, theme palette, and `expect`/`actual` platform bridges (`PlatformStorage`).
+- [`/app/webApp`](./app/webApp/src) — Web entry point (`wasmJs` primary target + `js` fallback), deployed automatically to Cloudflare Pages on pushes to `main`.
+- [`/app/desktopApp`](./app/desktopApp/src) — Native JVM desktop window and installer packaging (`Dmg`, `Msi`, `Deb`).
+- [`/app/androidApp`](./app/androidApp/src) — Android entry point (`MainActivity`).
+- [`/app/iosApp`](./app/iosApp/iosApp) — Xcode / SwiftUI host wrapping `MainViewController`.
+- [`/server`](./server/src/main/kotlin) — Ktor backend service (reserved for upcoming multiplayer/daily sync features).
 
-- Android app: `./gradlew :app:androidApp:assembleDebug`
-- Desktop app:
-  - Hot reload: `./gradlew :app:desktopApp:hotRun --auto`
-  - Standard run: `./gradlew :app:desktopApp:run`
-- Server: `./gradlew :server:run`
-- Web app:
-  - Wasm target (faster, modern browsers): `./gradlew :app:webApp:wasmJsBrowserDevelopmentRun`
-  - JS target (slower, supports older browsers): `./gradlew :app:webApp:jsBrowserDevelopmentRun`
-- iOS app: open the [/app/iosApp](./app/iosApp) directory in Xcode and run it from there.
+## Build, Run & Test Commands
 
-### Running tests
+Use `./gradlew` on Linux/macOS/Git Bash or `.\gradlew.bat` on Windows PowerShell/CMD.
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+### Run Locally
 
-- Android tests: `./gradlew :app:shared:testAndroidHostTest`
-- Desktop tests: `./gradlew :app:shared:jvmTest`
-- Server tests: `./gradlew :server:test`
-- Web tests:
-  - Wasm target: `./gradlew :app:shared:wasmJsTest`
-  - JS target: `./gradlew :app:shared:jsTest`
-- iOS tests: `./gradlew :app:shared:iosSimulatorArm64Test`
+- **Web (WasmJS — recommended):** `./gradlew :app:webApp:wasmJsBrowserDevelopmentRun`
+- **Web (JS fallback):** `./gradlew :app:webApp:jsBrowserDevelopmentRun`
+- **Desktop (Win/Mac/Linux):** `./gradlew :app:desktopApp:run`
+- **Desktop (Hot Reload):** `./gradlew :app:desktopApp:hotRun --auto`
+- **Android (connected device/emulator):** `./gradlew :app:androidApp:installDebug`
+- **iOS (macOS + Xcode):** Open [`/app/iosApp/iosApp.xcodeproj`](./app/iosApp/iosApp.xcodeproj) in Xcode and press **Run (`Cmd+R`)**
+- **Server:** `./gradlew :server:run`
 
----
+### Build Distributables
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html),
-[Compose Multiplatform](https://kotlinlang.org/compose-multiplatform/),
-[Kotlin/Wasm](https://kotl.in/wasm/)…
+- **Web Production Bundle:** `./gradlew :app:webApp:wasmJsBrowserDistribution` (outputs to `app/webApp/build/dist/wasmJs/productionExecutable`)
+- **Desktop Installer (`.msi` / `.dmg` / `.deb`):** `./gradlew :app:desktopApp:packageDistributionForCurrentOS` (outputs to `app/desktopApp/build/compose/binaries/main/`)
+- **Android Debug APK:** `./gradlew :app:androidApp:assembleDebug` (outputs to `app/androidApp/build/outputs/apk/debug/`)
 
-We would appreciate your feedback on Compose/Web and Kotlin/Wasm in the public Slack channel [#compose-web](https://slack-chats.kotlinlang.org/c/compose-web).
-If you face any issues, please report them on [YouTrack](https://youtrack.jetbrains.com/newIssue?project=CMP).
+### Run Tests
+
+- **Core Engine Unit Tests:** `./gradlew :core:jvmTest`
+- **Desktop Shared Tests:** `./gradlew :app:shared:jvmTest`
+- **Android Host Tests:** `./gradlew :app:shared:testAndroidHostTest`
+- **Web Tests:** `./gradlew :app:shared:wasmJsTest`
+- **Server Tests:** `./gradlew :server:test`
